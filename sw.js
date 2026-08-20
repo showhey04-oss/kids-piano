@@ -1,8 +1,14 @@
-const CACHE_PREFIX = "kids-piano-";
-const CACHE_NAME = `${CACHE_PREFIX}v0.1.0-c2`;
+importScripts("./cache-policy.js");
+
+const CACHE_REVISION = "v0.2.0-rc4";
+const CACHE_NAME = self.KidsPianoCachePolicy.currentCacheName(
+  self.registration.scope,
+  CACHE_REVISION,
+);
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./cache-policy.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -43,8 +49,8 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((names) =>
         Promise.all(
-          names
-            .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+          self.KidsPianoCachePolicy
+            .staleCachesForScope(names, self.registration.scope, CACHE_NAME)
             .map((name) => caches.delete(name)),
         ),
       )
@@ -70,22 +76,28 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(new URL("./index.html", self.registration.scope))),
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          return cache.match(new URL("./index.html", self.registration.scope));
+        }),
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ??
-        fetch(request).then(async (response) => {
-          if (response.ok) {
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(request, response.clone());
-          }
-          return response;
-        }),
-    ),
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.match(request))
+      .then(
+        (cached) =>
+          cached ??
+          fetch(request).then(async (response) => {
+            if (response.ok) {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(request, response.clone());
+            }
+            return response;
+          }),
+      ),
   );
 });
