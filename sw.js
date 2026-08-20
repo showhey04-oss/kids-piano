@@ -1,6 +1,6 @@
 importScripts("./cache-policy.js");
 
-const CACHE_REVISION = "v0.2.0-rc4";
+const CACHE_REVISION = "v0.3.0-rc1";
 const CACHE_NAME = self.KidsPianoCachePolicy.currentCacheName(
   self.registration.scope,
   CACHE_REVISION,
